@@ -1,0 +1,11 @@
+{
+  "name": "pathfinder",
+  "private": true,
+  "description": "Type in the numbers you know on a 6 × 6 Pathfinder (or Numbrix) grid and see the path from 1 to 36 filled in.",
+  "scripts": {
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "playset": "^1.1.0"
+  }
+}
