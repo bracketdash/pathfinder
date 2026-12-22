@@ -26,10 +26,57 @@ function areAdjacent(index1, index2) {
   );
 }
 
+/** How many squares apart two squares are, moving up, down, left and right. */
+function stepsBetween(a, b) {
+  return Math.abs(Math.floor(a / 6) - Math.floor(b / 6)) + Math.abs((a % 6) - (b % 6));
+}
+
+/**
+ * Is the rest of the board already hopeless? The path grows from the squares in
+ * `heads`, and `ends` of its two ends are still to be placed. Every square left
+ * must be reachable from a head, and one with a single way in has to be an end.
+ */
+function isStuck(visited, heads, ends) {
+  const seen = new Set(heads);
+  const todo = [...heads];
+  while (todo.length) {
+    for (const i of getAdjacentCells(todo.pop())) {
+      if (!visited[i] && !seen.has(i)) {
+        seen.add(i);
+        todo.push(i);
+      }
+    }
+  }
+  let deadEnds = 0;
+  for (let i = 0; i < visited.length; i++) {
+    if (visited[i]) continue;
+    if (!seen.has(i)) return true;
+    const ways = getAdjacentCells(i).filter((j) => !visited[j] || heads.includes(j));
+    if (ways.length < 2 && ++deadEnds > ends) return true;
+  }
+  return false;
+}
+
+/** Squares with the fewest ways on come first: they're the ones that get cut off if left for later. */
+function tightestFirst(moves, visited) {
+  const ways = (i) => getAdjacentCells(i).filter((j) => !visited[j]).length;
+  return moves.sort((a, b) => ways(a) - ways(b));
+}
+
+/** From `index`, holding `value`, is the next number already on the board near enough to get to in time? */
+function canReachNext(puzzle, index, value, maxValue) {
+  for (let next = value + 1; next <= maxValue; next++) {
+    const at = puzzle.indexOf(next);
+    if (at !== -1) return stepsBetween(index, at) <= next - value;
+  }
+  return true;
+}
+
 // Fills in value - 1, value - 2, ... down to minValue, then calls done() to
 // carry on. If done() fails, the search tries another way back, so the two
-// halves of the path are searched together.
-function buildBackwards(puzzle, index, value, visited, minValue, done) {
+// halves of the path are searched together. `start` is the lowest clue's
+// square, where the other half sets off from.
+function buildBackwards(puzzle, index, value, visited, minValue, start, done) {
   if (value === minValue) {
     puzzle[index] = value;
     return done();
@@ -39,18 +86,24 @@ function buildBackwards(puzzle, index, value, visited, minValue, done) {
   if (prevIndex !== -1) {
     if (areAdjacent(index, prevIndex)) {
       visited[prevIndex] = true;
-      return buildBackwards(puzzle, prevIndex, prevValue, visited, minValue, done);
-    } else {
-      return false;
+      if (buildBackwards(puzzle, prevIndex, prevValue, visited, minValue, start, done)) {
+        return true;
+      }
+      visited[prevIndex] = false;
     }
+    return false;
   }
-  const possibleMoves = getAdjacentCells(index).filter(
-    (i) => !visited[i] && puzzle[i] === null
+  const possibleMoves = tightestFirst(
+    getAdjacentCells(index).filter((i) => !visited[i] && puzzle[i] === null),
+    visited
   );
   for (const prevIndex of possibleMoves) {
     puzzle[prevIndex] = prevValue;
     visited[prevIndex] = true;
-    if (buildBackwards(puzzle, prevIndex, prevValue, visited, minValue, done)) {
+    if (
+      !isStuck(visited, [prevIndex, start], 2) &&
+      buildBackwards(puzzle, prevIndex, prevValue, visited, minValue, start, done)
+    ) {
       return true;
     }
     puzzle[prevIndex] = null;
@@ -69,18 +122,25 @@ function buildPath(puzzle, index, value, visited, maxValue) {
   if (nextIndex !== -1) {
     if (areAdjacent(index, nextIndex)) {
       visited[nextIndex] = true;
-      return buildPath(puzzle, nextIndex, nextValue, visited, maxValue);
-    } else {
-      return false;
+      if (buildPath(puzzle, nextIndex, nextValue, visited, maxValue)) {
+        return true;
+      }
+      visited[nextIndex] = false;
     }
+    return false;
   }
-  const possibleMoves = getAdjacentCells(index).filter(
-    (i) => !visited[i] && puzzle[i] === null
+  const possibleMoves = tightestFirst(
+    getAdjacentCells(index).filter((i) => !visited[i] && puzzle[i] === null),
+    visited
   );
   for (const nextIndex of possibleMoves) {
     puzzle[nextIndex] = nextValue;
     visited[nextIndex] = true;
-    if (buildPath(puzzle, nextIndex, nextValue, visited, maxValue)) {
+    if (
+      canReachNext(puzzle, nextIndex, nextValue, maxValue) &&
+      !isStuck(visited, [nextIndex], 1) &&
+      buildPath(puzzle, nextIndex, nextValue, visited, maxValue)
+    ) {
       return true;
     }
     puzzle[nextIndex] = null;
@@ -133,6 +193,7 @@ function solvePuzzle(puzzle, minValue, maxValue) {
     lowestClue.value,
     visited,
     minValue,
+    lowestClue.index,
     forwards
   );
 }
@@ -152,16 +213,13 @@ function validateCluesWithRange(clues, minValue, maxValue, sequenceLength) {
     return false;
   }
   clues.sort((a, b) => a.value - b.value);
-  const row = (i) => Math.floor(i / 6);
-  const col = (i) => i % 6;
   for (let i = 0; i < clues.length - 1; i++) {
     const a = clues[i];
     const b = clues[i + 1];
     // Each step moves one square, so two numbers k apart can be at most k
     // squares apart, and (like a chessboard) on the same color only when k is even.
     const steps = b.value - a.value;
-    const distance =
-      Math.abs(row(a.index) - row(b.index)) + Math.abs(col(a.index) - col(b.index));
+    const distance = stepsBetween(a.index, b.index);
     if (distance > steps || (steps - distance) % 2 !== 0) {
       return false;
     }
@@ -208,10 +266,17 @@ function solve(grid) {
   if (!validateCluesWithRange(clues, 1, 36, 36)) {
     return null;
   }
-  if (solvePuzzle(puzzle, 1, 36) && validateSolution(puzzle, 1, 36)) {
-    return puzzle;
+  // The search is quickest with the longer loose end left for last. When that's the one
+  // before the lowest clue, number the path from its other end (1 is 36, 2 is 35...).
+  const values = clues.map((clue) => clue.value);
+  const flip = Math.min(...values) - 1 > 36 - Math.max(...values);
+  const turned = (value) => (value === null ? null : 37 - value);
+  const path = flip ? puzzle.map(turned) : puzzle;
+  if (!solvePuzzle(path, 1, 36)) {
+    return null;
   }
-  return null;
+  const answer = flip ? path.map(turned) : path;
+  return validateSolution(answer, 1, 36) ? answer : null;
 }
 
 /* ---------- the page: the clues are saved, with an undo history ---------- */
@@ -296,6 +361,8 @@ container.addEventListener("input", (event) => {
   if (same(cells, state.cells)) {
     // Only a found number changed: the clues are the same, but the answer shown isn't whole any more.
     state.solved = false;
+    pending++;
+    show("");
     update();
     return;
   }
@@ -305,6 +372,7 @@ container.addEventListener("input", (event) => {
   }
   state = { cells, solved: false };
   pending++;
+  show("");
   update();
 });
 // Coming back to a square later is a new Undo step.

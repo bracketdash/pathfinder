@@ -95,6 +95,22 @@ check(`solves ${PUZZLES} random puzzles without the 1`, solved === PUZZLES, solv
   check("numbers too far apart are ruled out", solve(clues) === null);
 }
 
+// Boards with only a few numbers used to keep the search going for seconds (or much longer), freezing the page.
+for (const [name, few] of [
+  ["22 and 33", [[22, 30], [33, 24]]],
+  ["29 and 36", [[29, 0], [36, 1]]],
+  ["18, 25, 27 and 34", [[18, 19], [25, 32], [27, 30], [34, 33]]],
+  ["4 and 33", [[4, 6], [33, 0]]],
+]) {
+  const clues = new Array(36).fill(NaN);
+  few.forEach(([v, i]) => (clues[i] = v));
+  const t = Date.now();
+  const grid = solve(clues);
+  const ms = Date.now() - t;
+  check(`few numbers (${name}): quickly`, ms < 1500, ms);
+  check(`few numbers (${name}): any answer is a path that keeps them`, !grid || (isPath([...grid]) && keeps(grid, clues)));
+}
+
 // The random puzzles: each has exactly one answer, and the solver finds it fast.
 const READY = require("../puzzles.js");
 /** How many ways (0, 1 or "2 or more") a grid's clues can be completed. */
