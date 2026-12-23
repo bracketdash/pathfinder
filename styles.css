@@ -44,3 +44,26 @@
   -webkit-appearance: none;
   margin: 0;
 }
+
+/* What the last step showed. */
+.grid input.is-new {
+  background: var(--ps-accent-soft);
+}
+
+/* The whole answer, and a step at a time, side by side. */
+.go {
+  display: grid;
+  gap: var(--ps-space-2);
+  grid-template-columns: 1fr 1fr;
+}
+
+/* How the last step is known. Two lines tall even for one, so nothing below moves from step to step. */
+.note {
+  margin: var(--ps-space-2) 0 0;
+  min-height: 2lh;
+  text-align: center;
+}
+
+.note[hidden] {
+  display: none;
+}

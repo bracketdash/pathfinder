@@ -2,17 +2,22 @@ const container = document.querySelector(".grid");
 const button = document.querySelector(".button");
 const statusBar = document.querySelector(".ps-status-bar");
 const said = document.querySelector("#said");
+const note = document.querySelector("#note");
+const stepButton = document.querySelector("#step");
 const clearButton = document.querySelector("#clear");
 
-/** The bar: "" (waiting), "is-busy", "is-done" or "is-error", with words for screen readers. */
-function show(how) {
+/** The bar: "" (waiting), "is-busy", "is-done" or "is-error", with any words to go with it. */
+function show(how, words) {
   statusBar.className = "ps-status-bar" + (how ? " " + how : "");
-  said.textContent = how === "is-done" ? "Solved." : how === "is-error" ? "No path fits these numbers." : "";
+  said.textContent = how === "is-done" ? `Solved. ${words || ""}`.trim() : how === "is-error" ? "No path fits these numbers." : words || "";
+  note.hidden = !words;
+  note.textContent = words || "";
 }
 
-/** Clear is only on while there's something to clear. */
-function updateClear() {
+/** Clear and the step button are only on while there's something for them to do. */
+function updateButtons() {
   clearButton.disabled = [...document.querySelectorAll(".grid input")].every((input) => input.value === "");
+  stepButton.disabled = !state.cells.some(Boolean) || (!!answer && !state.shown);
 }
 
 function areAdjacent(index1, index2) {
@@ -279,6 +284,67 @@ function solve(grid) {
   return validateSolution(answer, 1, 36) ? answer : null;
 }
 
+/**
+ * The next number to show someone solving a step at a time: { i, v, why }, or
+ * null if the grid is full. `known` has the numbers on the grid (0 for blank) and
+ * `answer` the whole path. A missing number can only go where it touches the
+ * places the numbers before and after it can go, and within reach of those on
+ * the grid; the first with one place left, or square with one number left, is
+ * next, and `why` says so. If there's none, it's the number with the fewest
+ * places left, and `why` is empty.
+ */
+function nextNumber(known, answer) {
+  const at = new Array(38).fill(-1);
+  known.forEach((v, i) => { if (v) at[v] = i; });
+  if (known.every(Boolean)) return null;
+  // How many steps each blank square is from a number, going through blank squares only.
+  const walk = (from) => {
+    const steps = new Array(36).fill(Infinity);
+    steps[from] = 0;
+    for (const todo = [from]; todo.length; ) {
+      const i = todo.shift();
+      for (const j of getAdjacentCells(i)) if (!known[j] && steps[j] === Infinity) { steps[j] = steps[i] + 1; todo.push(j); }
+    }
+    return steps;
+  };
+  const places = [];
+  for (let v = 1; v <= 36; v++) places[v] = at[v] >= 0 ? [at[v]] : known.map((_, i) => i).filter((i) => !known[i]);
+  for (let v = 1; v <= 36; v++) {
+    if (at[v] < 0) continue;
+    const steps = walk(at[v]);
+    for (const way of [1, -1]) {
+      for (let w = v + way; w >= 1 && w <= 36 && at[w] < 0; w += way) {
+        const far = Math.abs(w - v);
+        places[w] = places[w].filter((i) => steps[i] <= far && (far - steps[i]) % 2 === 0);
+      }
+    }
+  }
+  const settled = () => {
+    for (let v = 1; v <= 36; v++) if (at[v] < 0 && places[v].length === 1) return { i: places[v][0], v, why: `It's the only square ${v} can go in.` };
+    for (let i = 0; i < 36; i++) {
+      if (known[i]) continue;
+      const can = [];
+      for (let v = 1; v <= 36; v++) if (places[v].includes(i)) can.push(v);
+      if (can.length === 1) return { i, v: can[0], why: "No other number can go there." };
+    }
+    return null;
+  };
+  for (let changed = true; changed; ) {
+    const found = settled();
+    if (found) return found;
+    changed = false;
+    for (let v = 1; v <= 36; v++) {
+      if (at[v] >= 0) continue;
+      const left = places[v].filter((i) =>
+        [v - 1, v + 1].every((w) => w < 1 || w > 36 || places[w].some((j) => areAdjacent(i, j))));
+      if (left.length < places[v].length) { places[v] = left; changed = true; }
+    }
+  }
+  let v = 0;
+  for (let w = 1; w <= 36; w++) if (at[w] < 0 && (!v || places[w].length < places[v].length)) v = w;
+  return { i: answer.indexOf(v), v, why: "" };
+}
+
 /* ---------- the page: the clues are saved, with an undo history ---------- */
 
 const STORAGE_KEY = "pathfinder";
@@ -289,11 +355,14 @@ const undoButton = document.querySelector("#undo");
 function normalize(s) {
   const ok = s && Array.isArray(s.cells) && s.cells.length === 36 &&
     s.cells.every((v) => Number.isInteger(v) && v >= 0 && v <= 999);
-  return { cells: ok ? s.cells.slice() : new Array(36).fill(0), solved: !!(ok && s.solved) };
+  // The answer's numbers shown a step at a time so far (0 for the rest), or null when it's not being shown that way.
+  const shown = ok && Array.isArray(s.shown) && s.shown.length === 36 && s.shown.every((v) => Number.isInteger(v) && v >= 0 && v <= 36);
+  return { cells: ok ? s.cells.slice() : new Array(36).fill(0), solved: !!(ok && s.solved), shown: shown ? s.shown.slice() : null };
 }
 
 let state = normalize(null);
 let history = Playset.store.history(HISTORY_LIMIT);
+let answer = null; // the whole grid, once worked out
 let pending = 0;   // so an answer for clues since changed is never shown
 let editing = -1;  // the square being typed in: a run of typing in one square is one Undo step
 
@@ -309,18 +378,19 @@ const toClue = (text) => {
 const cluesOnPage = () => inputs.map((input) => (input.classList.contains("solved") ? 0 : toClue(input.value)));
 const same = (a, b) => a.every((v, i) => v === b[i]);
 
-/** Put the clues on the page, and the numbers an answer adds to them, shown in the accent color. */
-function draw(answer) {
+/** Put the clues on the page, and the numbers found so far, shown in the accent color, pointing out the one at `latest`. */
+function draw(numbers, latest = -1) {
   inputs.forEach((input, i) => {
-    const found = !state.cells[i] && answer ? answer[i] : 0;
+    const found = !state.cells[i] && numbers ? numbers[i] : 0;
     input.value = state.cells[i] || found || "";
     input.classList.toggle("solved", !!found);
+    input.classList.toggle("is-new", i === latest);
   });
 }
 
 /** After each change: the buttons, and the save. */
 function update() {
-  updateClear();
+  updateButtons();
   undoButton.disabled = !history.canUndo();
   Playset.store.write(STORAGE_KEY, { state, history: history.list }, { shrink: () => history.halve() }); // private mode: carry on
 }
@@ -330,37 +400,75 @@ function change(cells) {
   history.push(state);
   state = normalize({ cells });
   editing = -1;
+  answer = null;
   pending++;
   draw(null);
   show("");
   update();
 }
 
-function complete() {
+/** Show the next number of the answer and how it's known, or after a reload, just the numbers shown before. */
+function takeStep(resume) {
+  state.shown = state.shown || new Array(36).fill(0);
+  const known = () => state.cells.map((v, i) => v || state.shown[i]);
+  const next = resume ? null : nextNumber(known(), answer);
+  let words = "";
+  if (next) {
+    state.shown[next.i] = next.v;
+    words = `Row ${Math.floor(next.i / 6) + 1}, column ${(next.i % 6) + 1} is ${next.v}. ${next.why || "This one is harder to see."}`;
+  }
+  draw(state.shown, next ? next.i : -1);
+  if (known().every(Boolean)) {
+    state.shown = null;
+    state.solved = true;
+    show("is-done", words);
+  } else show("", words);
+  update();
+}
+
+/** Find the answer and show it all, or with `step`, only its next number ("resume" shows the numbers shown before). */
+function complete(step = false) {
   editing = -1;
   if (!state.cells.some(Boolean)) {
     show("");
     return;
   }
+  if (step && answer && state.shown) {
+    takeStep();
+    return;
+  }
+  if (!step) state.shown = null;
   const mine = ++pending;
   show("is-busy");
   setTimeout(() => {
     if (mine !== pending) return;
-    const solution = solve(state.cells.map((v) => v || NaN));
-    state.solved = !!solution;
-    draw(solution);
-    show(solution ? "is-done" : "is-error");
+    // A step carries on from the numbers shown so far, unless one of those typed in since rules them out.
+    answer = step && state.shown ? solve(state.cells.map((v, i) => v || state.shown[i] || NaN)) : null;
+    if (!answer) {
+      state.shown = null;
+      answer = solve(state.cells.map((v) => v || NaN));
+    }
+    if (step && answer) {
+      takeStep(step === "resume");
+      return;
+    }
+    state.solved = !!answer;
+    draw(answer);
+    show(answer ? "is-done" : "is-error");
     update();
   }, 50);
 }
 
 container.addEventListener("input", (event) => {
   const i = inputs.indexOf(event.target);
-  event.target.classList.remove("solved");
+  event.target.classList.remove("solved", "is-new");
+  answer = null;
+  const shown = state.shown && state.shown.map((v, k) => (k === i ? 0 : v));
   const cells = cluesOnPage();
   if (same(cells, state.cells)) {
     // Only a found number changed: the clues are the same, but the answer shown isn't whole any more.
     state.solved = false;
+    state.shown = shown;
     pending++;
     show("");
     update();
@@ -370,7 +478,7 @@ container.addEventListener("input", (event) => {
     history.push(state);
     editing = i;
   }
-  state = { cells, solved: false };
+  state = { cells, solved: false, shown };
   pending++;
   show("");
   update();
@@ -378,7 +486,8 @@ container.addEventListener("input", (event) => {
 // Coming back to a square later is a new Undo step.
 container.addEventListener("focusout", () => { editing = -1; });
 
-button.addEventListener("click", complete);
+button.addEventListener("click", () => complete());
+stepButton.addEventListener("click", () => complete(true));
 
 let lastPuzzle = null;
 
@@ -393,8 +502,9 @@ undoButton.addEventListener("click", () => {
   if (!history.canUndo()) return;
   state = normalize({ ...history.undo(), solved: false });
   editing = -1;
+  answer = null;
   pending++;
-  draw(null);
+  draw(state.shown);
   show("");
   update();
 });
@@ -413,7 +523,8 @@ if (saved && typeof saved === "object") {
 draw(null);
 update();
 if (state.solved) complete();
+else if (state.shown) complete("resume");
 
 if (typeof module !== "undefined") {
-  module.exports = { solve, areAdjacent };
+  module.exports = { solve, areAdjacent, nextNumber };
 }

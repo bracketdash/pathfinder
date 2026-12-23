@@ -45,9 +45,13 @@
       <div class="ps-container">
         <div class="grid"></div>
         <p class="ps-hint legend">Type the numbers you know, or fill with a <button type="button" class="ps-btn--link" id="random">random puzzle</button>.</p>
-        <button type="button" class="button ps-btn--primary ps-btn--block">Complete the grid</button>
+        <div class="go">
+          <button type="button" class="button ps-btn--primary">Complete the grid</button>
+          <button type="button" id="step">Show one number</button>
+        </div>
         <div class="ps-status-bar"></div>
         <p class="ps-sr-only" id="said" aria-live="polite"></p>
+        <p class="ps-hint note" id="note" hidden></p>
         <div class="ps-row">
           <button type="button" id="undo">Undo</button>
           <button type="button" id="clear">Clear</button>

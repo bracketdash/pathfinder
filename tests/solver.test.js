@@ -10,7 +10,7 @@ const fake = () => ({ addEventListener() {}, innerHTML: "", className: "" });
 const sandbox = { document: { querySelector: () => fake(), querySelectorAll: () => [] }, setTimeout, Playset: require("playset/utils") };
 vm.createContext(sandbox);
 vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "app.js"), "utf8"), sandbox);
-const { solve, areAdjacent } = sandbox;
+const { solve, areAdjacent, nextNumber } = sandbox;
 
 const { check, done } = require("./check.js").suite();
 
@@ -163,5 +163,38 @@ READY.forEach((p, n) => {
   check(name + ": quickly", ms < 1000, ms);
   check(name + ": exactly one answer", countAnswers(p) === 1);
 });
+
+// A number at a time: every puzzle can be shown whole that way. With clues taken out there can be
+// several answers, and a step that says why must hold in all of them: nothing else fits that square.
+{
+  let steps = 0, reasoned = 0, ok = true;
+  const walk = (clues, prove) => {
+    const goal = solve(clues.map((v) => v || NaN)), known = [...clues];
+    for (let s; ok && (s = nextNumber(known, goal)); ) {
+      steps++;
+      if (s.why) reasoned++;
+      if (known[s.i] || goal[s.i] !== s.v) ok = false;
+      if (prove && s.why) {
+        for (let u = 1; u <= 36; u++) {
+          if (u === s.v || known.includes(u)) continue;
+          if (solve(known.map((v, i) => (i === s.i ? u : v || NaN)))) ok = false;
+        }
+      }
+      known[s.i] = s.v;
+    }
+    if (known.join() !== [...goal].join()) ok = false;
+  };
+  READY.forEach((p) => walk(p, false));
+  check(`every puzzle a step at a time: ${steps} steps, ${reasoned} with a reason`, ok && reasoned / steps > 0.6, `${reasoned} of ${steps}`);
+  let several = 0;
+  for (let t = 0; t < 12; t++) {
+    const p = READY[t % READY.length], given = p.map((v, i) => (v ? i : -1)).filter((i) => i >= 0);
+    const clues = p.map((v, i) => (i === given[t % given.length] ? 0 : v));
+    if (countAnswers(clues) < 2) continue;
+    several++;
+    walk(clues, true);
+  }
+  check(`and ${several} with several answers: no step claims too much`, ok && several >= 3, several);
+}
 
 done();
