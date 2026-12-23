@@ -510,13 +510,16 @@ function showAgain() {
   else if (state.shown) complete("resume", true);
 }
 
+/** Are the numbers shown part of the answer that's worked out? Another one may have been found since. */
+const fromAnswer = () => !!answer && state.shown.every((v, i) => !v || v === answer[i]);
+
 undoButton.addEventListener("click", () => {
   if (!history.canUndo()) return;
   const was = state;
   state = normalize(history.undo());
   editing = -1;
   pending++;
-  if (answer && state.shown && same(state.cells, was.cells)) { // a step or two back, or the numbers from before Complete
+  if (state.shown && same(state.cells, was.cells) && fromAnswer()) { // a step or two back, or the numbers from before Complete
     takeStep("resume");
     return;
   }
