@@ -426,28 +426,34 @@ function takeStep(resume) {
   update();
 }
 
-/** Find the answer and show it all, or with `step`, only its next number ("resume" shows the numbers shown before). */
-function complete(step = false) {
+/**
+ * Find the answer and show it all, or with `step`, only its next number ("resume" shows the numbers
+ * shown before). Undo goes back to what was shown, unless this only brings back what was up (`again`).
+ */
+function complete(step = false, again = false) {
   editing = -1;
   if (!state.cells.some(Boolean)) {
     show("");
     return;
   }
   if (step && answer && state.shown) {
+    history.push(normalize(state));
     takeStep();
     return;
   }
-  if (!step) state.shown = null;
   const mine = ++pending;
   show("is-busy");
   setTimeout(() => {
     if (mine !== pending) return;
+    const before = answer && !state.shown ? null : normalize(state); // null: all of the answer is up already
+    if (!step) state.shown = null;
     // A step carries on from the numbers shown so far, unless one of those typed in since rules them out.
     answer = step && state.shown ? solve(state.cells.map((v, i) => v || state.shown[i] || NaN)) : null;
     if (!answer) {
       state.shown = null;
       answer = solve(state.cells.map((v) => v || NaN));
     }
+    if (answer && before && !again) history.push(before);
     if (step && answer) {
       takeStep(step === "resume");
       return;
@@ -498,15 +504,27 @@ document.querySelector("#random").addEventListener("click", () => {
   change(puzzle.map((v) => v || 0));
 });
 
+/** After a reload or an Undo: show as much of the answer as was up then. */
+function showAgain() {
+  if (state.solved) complete(false, true);
+  else if (state.shown) complete("resume", true);
+}
+
 undoButton.addEventListener("click", () => {
   if (!history.canUndo()) return;
-  state = normalize({ ...history.undo(), solved: false });
+  const was = state;
+  state = normalize(history.undo());
   editing = -1;
-  answer = null;
   pending++;
+  if (answer && state.shown && same(state.cells, was.cells)) { // a step or two back, or the numbers from before Complete
+    takeStep("resume");
+    return;
+  }
+  answer = null;
   draw(state.shown);
   show("");
   update();
+  showAgain();
 });
 
 clearButton.addEventListener("click", () => {
@@ -522,8 +540,7 @@ if (saved && typeof saved === "object") {
 }
 draw(null);
 update();
-if (state.solved) complete();
-else if (state.shown) complete("resume");
+showAgain();
 
 if (typeof module !== "undefined") {
   module.exports = { solve, areAdjacent, nextNumber };

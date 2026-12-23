@@ -7,7 +7,7 @@ Pathfinder (much like Numbrix) is a 6 × 6 grid where the numbers 1 to 36 make o
 3. Tap **Complete the grid**. The numbers it found are shown in blue, and the bar under the grid turns green. If no path fits your numbers, the bar turns red.
 4. Or tap **Show one number** for just the next one: a number that can be worked out from what's on the grid, and how. Numbers you type in between count too.
 
-Change any number and tap Complete again: the blue numbers from last time don't count as clues. Undo goes back a step (typing a number counts as one, until you move to another square), Clear empties the grid, and the grid is saved in your browser.
+Change any number and tap Complete again: the blue numbers from last time don't count as clues. Undo goes back a step, whether that was Complete, one more number shown or a change to the clues (typing a number counts as one, until you move to another square), Clear empties the grid, and the grid is saved in your browser.
 
 ## How it works
 
