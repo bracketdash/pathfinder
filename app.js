@@ -9,9 +9,12 @@ const clearButton = document.querySelector("#clear");
 /** The bar: "" (waiting), "is-busy", "is-done" or "is-error", with any words to go with it. */
 function show(how, words) {
   statusBar.className = "ps-status-bar" + (how ? " " + how : "");
-  said.textContent = how === "is-done" ? `Solved. ${words || ""}`.trim() : how === "is-error" ? "No path fits these numbers." : words || "";
-  note.hidden = !words;
+  said.textContent = auto.on && !how ? "" : how === "is-done" ? `Solved. ${words || ""}`.trim() : how === "is-error" ? "No path fits these numbers." : words || "";
+  note.hidden = !words && !auto.on; // (it keeps its place while Auto works, so the buttons below stay put)
   note.textContent = words || "";
+  note.style.minHeight = "";
+  if (auto.on) note.style.minHeight = `${(noteHeight = Math.max(noteHeight, note.offsetHeight))}px`;
+  else noteHeight = 0;
 }
 
 /** Clear and the step button are only on while there's something for them to do. */
@@ -362,6 +365,8 @@ function normalize(s) {
 
 let state = normalize(null);
 let history = Playset.store.history(HISTORY_LIMIT);
+let again = false; // Auto goes on to another puzzle
+let noteHeight = 0;   // the most the words have needed while Auto works
 let answer = null; // the whole grid, once worked out
 let pending = 0;   // so an answer for clues since changed is never shown
 let editing = -1;  // the square being typed in: a run of typing in one square is one Undo step
@@ -392,11 +397,17 @@ function draw(numbers, latest = -1) {
 function update() {
   updateButtons();
   undoButton.disabled = !history.canUndo();
-  Playset.store.write(STORAGE_KEY, { state, history: history.list }, { shrink: () => history.halve() }); // private mode: carry on
+  Playset.store.write(STORAGE_KEY, { state, again, history: history.list }, { shrink: () => history.halve() }); // private mode: carry on
 }
 
 /** Replace the clues, keeping the old ones for Undo. */
 function change(cells) {
+  auto.stop();
+  replace(cells);
+}
+
+/** The same, for Auto's own new puzzles. */
+function replace(cells) {
   history.push(state);
   state = normalize({ cells });
   editing = -1;
@@ -465,7 +476,38 @@ function complete(step = false, again = false) {
   }, 50);
 }
 
+/* ---------- playing by itself ---------- */
+
+const auto = Playset.autoplay(document.querySelector("#auto"), {
+  rate: () => window.AnimationSpeed?.rate() ?? 1,
+  step() {
+    if (statusBar.classList.contains("is-busy")) return 60;
+    if (statusBar.classList.contains("is-error")) return undefined;
+    if (answer && !state.shown) return undefined;
+    complete(true);
+    if (statusBar.classList.contains("is-busy")) return 60;
+    return state.solved ? undefined : 420;
+  },
+  again: () => again && state.solved,
+  restart: random,
+  pause: 3000,
+  onChange(on) {
+    // With nothing to solve, or with it solved already, start on a new one.
+    if (on && (!state.cells.some(Boolean) || (answer && !state.shown))) random();
+    if (!on) update();
+  },
+});
+
+/** Change to another puzzle; Auto, if it's on, carries on with it. */
+function renew(change) {
+  const on = auto.on;
+  auto.stop();
+  change();
+  if (on) auto.start();
+}
+
 container.addEventListener("input", (event) => {
+  auto.stop();
   const i = inputs.indexOf(event.target);
   event.target.classList.remove("solved", "is-new");
   answer = null;
@@ -492,17 +534,20 @@ container.addEventListener("input", (event) => {
 // Coming back to a square later is a new Undo step.
 container.addEventListener("focusout", () => { editing = -1; });
 
-button.addEventListener("click", () => complete());
-stepButton.addEventListener("click", () => complete(true));
+button.addEventListener("click", () => { auto.stop(); complete(); });
+stepButton.addEventListener("click", () => { auto.stop(); complete(true); });
 
 let lastPuzzle = null;
 
 /** Fill the grid with one of the puzzles in puzzles.js, ready to complete. */
-document.querySelector("#random").addEventListener("click", () => {
+function random() {
   const puzzle = Playset.random.another(PathfinderPuzzles, lastPuzzle);
   lastPuzzle = puzzle;
-  change(puzzle.map((v) => v || 0));
-});
+  replace(puzzle.map((v) => v || 0));
+}
+document.querySelector("#random").addEventListener("click", () => renew(random));
+const againSwitch = document.querySelector("#again");
+againSwitch.addEventListener("change", () => { again = againSwitch.checked; update(); });
 
 /** After a reload or an Undo: show as much of the answer as was up then. */
 function showAgain() {
@@ -515,6 +560,7 @@ const fromAnswer = () => !!answer && state.shown.every((v, i) => !v || v === ans
 
 undoButton.addEventListener("click", () => {
   if (!history.canUndo()) return;
+  auto.stop();
   const was = state;
   state = normalize(history.undo());
   editing = -1;
@@ -539,6 +585,7 @@ clearButton.addEventListener("click", () => {
 const saved = Playset.store.read(STORAGE_KEY);
 if (saved && typeof saved === "object") {
   state = normalize(saved.state);
+  again = againSwitch.checked = saved.again === true;
   history = Playset.store.history(HISTORY_LIMIT, saved.history, normalize);
 }
 draw(null);

@@ -6,8 +6,8 @@ const fs = require("fs");
 const path = require("path");
 const vm = require("vm");
 
-const fake = () => ({ addEventListener() {}, innerHTML: "", className: "" });
-const sandbox = { document: { querySelector: () => fake(), querySelectorAll: () => [] }, setTimeout, Playset: require("playset/utils") };
+const fake = () => ({ addEventListener() {}, innerHTML: "", className: "", style: {} });
+const sandbox = { document: { querySelector: () => fake(), querySelectorAll: () => [] }, setTimeout, Playset: { ...require("playset/utils"), autoplay: () => ({ stop() {} }) } };
 vm.createContext(sandbox);
 vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "app.js"), "utf8"), sandbox);
 const { solve, areAdjacent, nextNumber } = sandbox;

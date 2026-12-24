@@ -57,6 +57,10 @@
   grid-template-columns: 1fr 1fr;
 }
 
+.go > .button {
+  grid-column: 1 / -1;
+}
+
 /* How the last step is known. Two lines tall even for one, so nothing below moves from step to step. */
 .note {
   margin: var(--ps-space-2) 0 0;
