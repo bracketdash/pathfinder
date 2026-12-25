@@ -4,7 +4,7 @@ Pathfinder (much like Numbrix) is a 6 × 6 grid where the numbers 1 to 36 make o
 
 1. Go here: https://bracketdash.github.io/pathfinder/
 2. Type the numbers you know into their squares, or tap *random puzzle* to fill in one.
-3. Tap **Complete the grid**. The numbers it found are shown in blue, and the bar under the grid turns green. If no path fits your numbers, the bar turns red.
+3. Tap **Solve**. The numbers it found are shown in blue, and the bar under the grid turns green. If no path fits your numbers, the bar turns red.
 4. Or tap **Show one number** for just the next one: a number that can be worked out from what's on the grid, and how. Numbers you type in between count too.
 5. **Auto** keeps showing numbers until it's solved. With no puzzle in, it starts on a random one. Turn on *Auto goes on to another puzzle* to keep it going, and use the arrow at the top right to speed it up.
 

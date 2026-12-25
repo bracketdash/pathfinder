@@ -8,7 +8,7 @@
     <link rel="icon" href="https://bracketdash.github.io/hatchlings/images/egg.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/playset@^1.4/playset.css" />
     <link rel="stylesheet" href="https://bracketdash.github.io/hatchlings/plugs.css" />
-    <link rel="stylesheet" href="styles.css?v=7627d88d" />
+    <link rel="stylesheet" href="styles.css?v=91b2b791" />
     <script>try { document.documentElement.dataset.psTheme = localStorage.getItem("ps-theme") || "auto"; } catch (e) { document.documentElement.dataset.psTheme = "auto"; }</script>
     <meta name="theme-color" content="#28343f" />
   </head>
@@ -42,23 +42,28 @@
           <ps-theme-toggle></ps-theme-toggle>
         </div>
       </header>
-      <div class="ps-container">
-        <div class="grid"></div>
-        <p class="ps-hint legend">Type the numbers you know, or fill with a <button type="button" class="ps-btn--link" id="random">random puzzle</button>.</p>
-        <div class="go">
-          <button type="button" class="button ps-btn--primary">Complete the grid</button>
-          <button type="button" id="step">Show one number</button>
-          <button type="button" id="auto" title="Keep showing numbers until it's solved"></button>
+      <div class="ps-container ps-panes">
+        <div class="ps-pane">
+          <p class="ps-lead">Type the numbers you know.</p>
+          <div class="grid"></div>
+          <div class="ps-status-bar"></div>
+          <p class="ps-sr-only" id="said" aria-live="polite"></p>
+          <p class="ps-hint note" id="note" hidden></p>
         </div>
-        <div class="ps-status-bar"></div>
-        <p class="ps-sr-only" id="said" aria-live="polite"></p>
-        <p class="ps-hint note" id="note" hidden></p>
-        <div class="ps-options">
-          <label>Auto goes on to another puzzle <span class="ps-switch"><input type="checkbox" id="again" /></span></label>
-        </div>
-        <div class="ps-row">
-          <button type="button" id="undo">Undo</button>
-          <button type="button" id="clear">Clear</button>
+        <div class="ps-pane ps-pane--middle">
+          <div class="go">
+            <button type="button" class="button ps-btn--primary">Solve</button>
+            <button type="button" id="step">Show one number</button>
+            <button type="button" id="auto" title="Keep showing numbers until it's solved"></button>
+          </div>
+          <p class="ps-hint legend">Or fill in a <button type="button" class="ps-btn--link" id="random">random puzzle</button>.</p>
+          <div class="ps-options">
+            <label>Auto goes on to another puzzle <span class="ps-switch"><input type="checkbox" id="again" /></span></label>
+          </div>
+          <div class="ps-row">
+            <button type="button" id="undo">Undo</button>
+            <button type="button" id="clear">Clear</button>
+          </div>
         </div>
       </div>
       <div class="ps-container app-foot">
