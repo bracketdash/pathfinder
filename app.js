@@ -565,7 +565,7 @@ undoButton.addEventListener("click", () => {
   state = normalize(history.undo());
   editing = -1;
   pending++;
-  if (state.shown && same(state.cells, was.cells) && fromAnswer()) { // a step or two back, or the numbers from before Complete
+  if (state.shown && same(state.cells, was.cells) && fromAnswer()) { // a step or two back, or the numbers from before Solve
     takeStep("resume");
     return;
   }

@@ -8,7 +8,7 @@ Pathfinder (much like Numbrix) is a 6 × 6 grid where the numbers 1 to 36 make o
 4. Or tap **Show one number** for just the next one: a number that can be worked out from what's on the grid, and how. Numbers you type in between count too.
 5. **Auto** keeps showing numbers until it's solved. With no puzzle in, it starts on a random one. Turn on *Auto goes on to another puzzle* to keep it going, and use the arrow at the top right to speed it up.
 
-Change any number and tap Complete again: the blue numbers from last time don't count as clues. Undo goes back a step, whether that was Complete, one more number shown or a change to the clues (typing a number counts as one, until you move to another square), Clear empties the grid, and the grid is saved in your browser.
+Change any number and tap Solve again: the blue numbers from last time don't count as clues. Undo goes back a step, whether that was Solve, one more number shown or a change to the clues (typing a number counts as one, until you move to another square), Clear empties the grid, and the grid is saved in your browser.
 
 ## How it works
 
