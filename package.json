@@ -1,7 +1,7 @@
 {
   "name": "pathfinder",
   "private": true,
-  "description": "Type in the numbers you know on a 6 × 6 Pathfinder (or Numbrix) grid and see the path from 1 to 36 filled in.",
+  "description": "Play Pathfinder (much like Numbrix) with or without hints, or put in a puzzle to see its path from 1 to 36.",
   "scripts": {
     "test": "node --test",
     "stamp": "node tools/stamp.js"

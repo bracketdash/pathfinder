@@ -1,16 +1,8 @@
-// Pathfinder Solver checks. Run with: npm test, or node tests/solver.test.js
+// Pathfinder checks. Run with: npm test, or node tests/solver.test.js
 // The goal: fill the 6×6 grid so the numbers run in order, each next to the
 // one before it (up, down, left or right).
 const Random = require("playset/utils").random;
-const fs = require("fs");
-const path = require("path");
-const vm = require("vm");
-
-const fake = () => ({ addEventListener() {}, innerHTML: "", className: "", style: {} });
-const sandbox = { document: { querySelector: () => fake(), querySelectorAll: () => [] }, setTimeout, Playset: { ...require("playset/utils"), autoplay: () => ({ stop() {} }) } };
-vm.createContext(sandbox);
-vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "app.js"), "utf8"), sandbox);
-const { solve, areAdjacent, nextNumber } = sandbox;
+const { solve, areAdjacent, nextNumber } = require("../solver.js");
 
 const { check, done } = require("./check.js").suite();
 
