@@ -1,4 +1,4 @@
-/* Pathfinder: the page. The rules and the solver live in solver.js; play.js has the moves, hints, Auto and saving. */
+/* Pathfinder: the page. The rules and the solver live in solver.js; Playset.puzzle has the moves, hints, Auto and saving. */
 (() => {
   "use strict";
   const S = window.PathfinderSolver;
@@ -41,8 +41,8 @@
 
   const empty = () => ({ size: SIZE, cells: new Array(LAST).fill(0) });
 
-  const page = window.PuzzlePage({
-    key: "pathfinder",
+  const page = Playset.puzzle({
+    storageKey: "pathfinder",
     most: 99,
     things: "numbers",
     none: "No path fits these numbers.",
